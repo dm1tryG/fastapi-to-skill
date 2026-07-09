@@ -8,7 +8,7 @@ import typer
 from rich import print as rprint
 
 from . import __version__
-from .generators import generate_cli, generate_skill
+from .generators import generate_cli, generate_install_script, generate_skill
 from .parser import parse_spec
 from .spec_loader import load_spec
 
@@ -27,6 +27,11 @@ def generate(
     app_path: str = typer.Argument(..., help="FastAPI app path, e.g. myapp:app"),
     output: Path = typer.Option("./skills/", "-o", "--output", help="Parent directory; a subfolder is created from the API title"),
     base_url: Optional[str] = typer.Option(None, "--base-url", help="Override API base URL"),
+    skill_url: Optional[str] = typer.Option(
+        None,
+        "--skill-url",
+        help="URL where the skill directory will be hosted (baked into install.sh). Defaults to <base-url>/skill",
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview without writing files"),
     validate: bool = typer.Option(False, "--validate", help="Validate spec only, do not generate"),
 ):
@@ -61,6 +66,7 @@ def generate(
         rprint("\n[yellow]Dry run — would generate:[/yellow]")
         rprint(f"  {skill_dir / 'cli.py'}")
         rprint(f"  {skill_dir / 'SKILL.md'}")
+        rprint(f"  {skill_dir / 'install.sh'}")
         rprint("\n[yellow]Commands:[/yellow]")
         for ep in api_spec.endpoints:
             rprint(f"  {ep.operation_id.replace('_', '-'):30s}  {ep.method:6s} {ep.path}")
@@ -69,14 +75,19 @@ def generate(
     # Generate
     cli_path = generate_cli(api_spec, skill_dir)
     skill_path = generate_skill(api_spec, skill_dir)
+    install_path = generate_install_script(api_spec, skill_dir, skill_url=skill_url)
 
     rprint("\n[green]Generated:[/green]")
     rprint(f"  {cli_path}")
     rprint(f"  {skill_path}")
+    rprint(f"  {install_path}")
     rprint("\n[bold]Next steps:[/bold]")
     rprint("  pip install typer httpx rich")
     rprint(f"  python {cli_path}              # shows SKILL.md")
     rprint(f"  python {cli_path} --help       # lists all commands")
+    rprint("\n[bold]Or serve the skill from your API and install anywhere:[/bold]")
+    rprint(f'  app.mount("/skill", StaticFiles(directory="{skill_dir}"))')
+    rprint("  curl -fsSL <your-api>/skill/install.sh | sh")
 
 
 @app.command()

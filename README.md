@@ -37,6 +37,7 @@ The new distribution channel is not the App Store. It's the agent skill registry
 |--------|-----------|
 | `cli.py` | Standalone Typer CLI — one command per endpoint, no deps on this tool |
 | `SKILL.md` | Agent Skills file — works in Claude Code and any Agent Skills-compatible platform |
+| `install.sh` | One-line installer: serve the skill dir from your host, install anywhere with `curl \| sh` |
 
 **No MCP server. No AI costs. No infrastructure. Just files.**
 
@@ -100,7 +101,8 @@ Output (folder name is derived from your API title):
 ```
 skills/task-manager-api/
 ├── cli.py      ← standalone CLI
-└── SKILL.md    ← agent skill file
+├── SKILL.md    ← agent skill file
+└── install.sh  ← one-line installer served from your host
 ```
 
 ### Use the generated CLI
@@ -128,6 +130,29 @@ python cli.py list-tasks --done false
 
 # Search commands by keyword
 python cli.py search "task"
+```
+
+### One-line install from your host
+
+Serve the generated skill directory from your API, and anyone (or any agent) can install the skill with a single command:
+
+```python
+# main.py
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/skill", StaticFiles(directory="skills/task-manager-api"))
+```
+
+```bash
+curl -fsSL https://api.myapp.com/skill/install.sh | sh
+```
+
+The script downloads `cli.py` and `SKILL.md` from your host into `~/.claude/skills/task-manager-api/` — where Claude Code discovers the skill automatically — and installs the Python dependencies if needed.
+
+By default `install.sh` points to `<base-url>/skill`. Host the files somewhere else (a CDN, GitHub raw, S3) with:
+
+```bash
+fastapi-to-skill generate main:app --skill-url https://cdn.myapp.com/skill
 ```
 
 ### Other options
