@@ -1,6 +1,7 @@
 import ast
+import subprocess
 
-from fastapi_to_skill.generators import generate_cli, generate_skill
+from fastapi_to_skill.generators import generate_cli, generate_install_script, generate_skill
 from fastapi_to_skill.parser import parse_spec
 
 
@@ -56,6 +57,39 @@ def test_generate_skill_auth(petstore_spec, tmp_path):
     content = skill_path.read_text()
     assert "Authentication" in content
     assert "PETSTORE_TOKEN" in content
+
+
+# --- install.sh ---
+
+
+def test_generate_install_script(petstore_spec, tmp_path):
+    api = parse_spec(petstore_spec)
+    path = generate_install_script(api, tmp_path)
+    assert path.exists()
+    assert path.stat().st_mode & 0o111  # executable
+    content = path.read_text()
+    # default URL is <base_url>/skill
+    assert "https://petstore.example.com/v1/skill" in content
+    assert "PETSTORE_SKILL_URL" in content
+    # installs into the agent's skills directory
+    assert ".claude/skills/petstore" in content
+    assert "cli.py" in content
+    assert "SKILL.md" in content
+
+
+def test_generate_install_script_custom_url(petstore_spec, tmp_path):
+    api = parse_spec(petstore_spec)
+    path = generate_install_script(api, tmp_path, skill_url="https://cdn.example.com/petstore/")
+    content = path.read_text()
+    assert "https://cdn.example.com/petstore/install.sh" in content
+    assert 'PETSTORE_SKILL_URL:-https://cdn.example.com/petstore}' in content
+
+
+def test_install_script_valid_sh(petstore_spec, tmp_path):
+    api = parse_spec(petstore_spec)
+    path = generate_install_script(api, tmp_path)
+    result = subprocess.run(["sh", "-n", str(path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 # --- Full pipeline ---
