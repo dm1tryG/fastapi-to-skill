@@ -25,6 +25,47 @@ def test_generate_cli_has_search(petstore_spec, tmp_path):
     assert "search_commands" in code
 
 
+# --- Bool query param flags ---
+
+
+def _bool_flag_spec() -> dict:
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Test", "version": "1.0.0"},
+        "paths": {
+            "/tasks": {
+                "get": {
+                    "operationId": "list_tasks",
+                    "summary": "List tasks",
+                    "parameters": [
+                        {"name": "done", "in": "query", "required": False, "schema": {"type": "boolean"}},
+                    ],
+                },
+            }
+        },
+    }
+
+
+def test_bool_query_param_gets_no_flag_counterpart(tmp_path):
+    api = parse_spec(_bool_flag_spec())
+    cli_path = generate_cli(api, tmp_path)
+    code = cli_path.read_text()
+    ast.parse(code)
+    assert '"--done/--no-done"' in code
+
+
+def test_cli_accepts_explicit_false_bool_flag(tmp_path):
+    api = parse_spec(_bool_flag_spec())
+    cli_path = generate_cli(api, tmp_path)
+    result = subprocess.run(
+        ["python", str(cli_path), "list-tasks", "--no-done", "--help"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert "No such option" not in result.stdout + result.stderr
+
+
 # --- Skill generation (Agent Skills format) ---
 
 
@@ -154,8 +195,8 @@ def test_complex_cli_query_and_body(complex_spec, tmp_path):
     api = parse_spec(complex_spec)
     cli_path = generate_cli(api, tmp_path)
     code = cli_path.read_text()
-    # update_user should have both --notify and --body
-    assert '"--notify"' in code
+    # update_user should have both --notify (bool flag pair) and --body
+    assert '"--notify/--no-notify"' in code
     assert '"--body"' in code
 
 
