@@ -89,7 +89,7 @@ def {{ ep.operation_id }}(
     {{ p.name }}: {{ p.type_str }} = typer.Argument(..., help="{{ p.description | escape_quotes }}"),
     {% endfor %}
     {% for p in ep.parameters if p.location == "query" %}
-    {{ p.name }}: {{ p.type_str }}{{ " | None" if not p.required else "" }} = typer.Option({{ p.default | python_repr }}, "--{{ p.name | replace('_', '-') }}", help="{{ p.description | escape_quotes }}"),
+    {{ p.name }}: {{ p.type_str }}{{ " | None" if not p.required else "" }} = typer.Option({{ "..." if p.required else (p.default | python_repr) }}, "--{{ p.name | replace('_', '-') }}", help="{{ p.description | escape_quotes }}"),
     {% endfor %}
     {% if ep.request_body %}
     body: str = typer.Option(None, "--body", help="JSON request body"),

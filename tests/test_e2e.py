@@ -104,6 +104,43 @@ def test_full_pipeline(petstore_spec, tmp_path):
     ast.parse(cli_path.read_text())
 
 
+# --- Required query params ---
+
+
+def test_required_query_param_uses_ellipsis(tmp_path):
+    """A required query param (no default in the spec) must be a required typer.Option."""
+    spec = {
+        "openapi": "3.0.3",
+        "info": {"title": "Test", "version": "1.0.0"},
+        "paths": {
+            "/tasks/{task_id}": {
+                "patch": {
+                    "operationId": "update_task",
+                    "summary": "Update task",
+                    "parameters": [
+                        {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}},
+                        {"name": "done", "in": "query", "required": True, "schema": {"type": "boolean"}},
+                    ],
+                },
+            }
+        },
+    }
+    api = parse_spec(spec)
+    cli_path = generate_cli(api, tmp_path)
+    code = cli_path.read_text()
+    ast.parse(code)
+    assert 'typer.Option(..., "--done"' in code
+    assert 'typer.Option(None, "--done"' not in code
+
+    result = subprocess.run(
+        ["python", str(cli_path), "update-task", "1"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "Missing option" in result.stdout or "Missing option" in result.stderr
+
+
 # --- Complex spec tests ---
 
 
