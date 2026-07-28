@@ -175,3 +175,37 @@ def test_complex_full_pipeline(complex_spec, tmp_path):
     assert cli_path.exists()
     assert skill_path.exists()
     ast.parse(cli_path.read_text())
+
+
+# --- SKILL.md body schema inlining ---
+
+
+def test_skill_md_inlines_body_field_schema(complex_spec, tmp_path):
+    """SKILL.md should show the real body fields, not just a generic --body placeholder."""
+    api = parse_spec(complex_spec)
+    skill_path = generate_skill(api, tmp_path)
+    content = skill_path.read_text()
+    assert "Body fields:" in content
+    assert "name: string (required)" in content
+    assert "email: string (required)" in content
+    assert "role: enum('admin', 'customer', 'seller')" in content
+    # No literal "\n" escape sequences should leak into the Markdown
+    assert "\\n" not in content
+
+
+def test_skill_md_realistic_example_payload(complex_spec, tmp_path):
+    """The --body example should use real field names/values, not {"key": "value"}."""
+    api = parse_spec(complex_spec)
+    skill_path = generate_skill(api, tmp_path)
+    content = skill_path.read_text()
+    assert '{"key": "value"}' not in content
+    assert '"name": "string"' in content
+    assert '"email": "string"' in content
+    assert '"role": "customer"' in content
+
+
+def test_skill_md_example_payload_defaults_for_no_properties(petstore_spec, tmp_path):
+    """Endpoints without a body keep no --body at all; this just guards the fallback."""
+    from fastapi_to_skill.generators.skill_generator import _example_payload_json
+
+    assert _example_payload_json({}) == '{"key": "value"}'

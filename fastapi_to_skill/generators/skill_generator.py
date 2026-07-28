@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from ..models import APISpec
+from .cli_generator import _body_schema_help
 
 TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
 TEMPLATE_NAME = "skill.md.jinja2"
@@ -39,6 +41,44 @@ def _group_by_tag(spec: APISpec) -> dict[str, list]:
     return dict(groups)
 
 
+def _body_schema_help_md(schema: dict) -> str:
+    """Render body schema help with real newlines, for embedding in Markdown
+    (the cli_generator version uses "\\n" so it survives as a Python docstring)."""
+    return _body_schema_help(schema).replace("\\n", "\n")
+
+
+def _example_value(field: dict):
+    """Produce a realistic example value for a resolved JSON Schema field."""
+    if "example" in field:
+        return field["example"]
+    if "default" in field:
+        return field["default"]
+    if "enum" in field:
+        return field["enum"][0]
+    ftype = field.get("type", "string")
+    if ftype == "object" and "properties" in field:
+        return _example_payload(field)
+    if ftype == "array":
+        return [_example_value(field.get("items", {}))]
+    return {
+        "string": "string",
+        "integer": 0,
+        "number": 0.0,
+        "boolean": True,
+    }.get(ftype, "value")
+
+
+def _example_payload(schema: dict) -> dict:
+    """Build a realistic example request-body payload from a resolved schema."""
+    return {name: _example_value(field) for name, field in schema.get("properties", {}).items()}
+
+
+def _example_payload_json(schema: dict) -> str:
+    if not schema.get("properties"):
+        return '{"key": "value"}'
+    return json.dumps(_example_payload(schema))
+
+
 def _get_env_vars(spec: APISpec, env_prefix: str) -> list[str]:
     """Collect all environment variables the generated CLI uses."""
     env_vars = [f"{env_prefix}_BASE_URL"]
@@ -61,6 +101,8 @@ def generate_skill(spec: APISpec, output_dir: Path) -> Path:
     env.filters["slugify"] = _slugify
     env.filters["oneline"] = _oneline
     env.filters["truncate"] = _truncate
+    env.filters["body_schema_help"] = _body_schema_help_md
+    env.filters["example_payload_json"] = _example_payload_json
 
     template = env.get_template(TEMPLATE_NAME)
 
