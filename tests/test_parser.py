@@ -24,6 +24,16 @@ def test_parse_parameters(petstore_spec):
     assert list_pets.parameters[0].default == 20
 
 
+def test_complex_query_param_enum(complex_spec):
+    """Enum-constrained query params should carry their allowed values."""
+    api = parse_spec(complex_spec)
+    list_users = next(ep for ep in api.endpoints if ep.operation_id == "list_users")
+    role_param = next(p for p in list_users.parameters if p.name == "role")
+    assert role_param.enum == ["admin", "customer", "seller"]
+    limit_param = next(p for p in list_users.parameters if p.name == "limit")
+    assert limit_param.enum is None
+
+
 def test_parse_path_params(petstore_spec):
     api = parse_spec(petstore_spec)
     get_pet = next(ep for ep in api.endpoints if ep.operation_id == "get_pet")

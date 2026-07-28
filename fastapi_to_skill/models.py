@@ -12,6 +12,7 @@ class Parameter(BaseModel):
     type_str: str = "str"
     description: str = ""
     default: Any = None
+    enum: list[Any] | None = None
 
 
 class RequestBody(BaseModel):
