@@ -71,8 +71,12 @@ def _headers() -> dict[str, str]:
 
 def _request(method: str, path: str, params: dict | None = None, body: dict | None = None) -> None:
     url = f"{BASE_URL}{path}"
-    with httpx.Client(timeout=30) as client:
-        resp = client.request(method, url, headers=_headers(), params=params, json=body)
+    try:
+        with httpx.Client(timeout=30) as client:
+            resp = client.request(method, url, headers=_headers(), params=params, json=body)
+    except httpx.HTTPError as e:
+        rprint(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1)
     if resp.status_code >= 400:
         rprint(f"[red]Error {resp.status_code}[/red]: {resp.text}")
         raise typer.Exit(1)
@@ -80,6 +84,14 @@ def _request(method: str, path: str, params: dict | None = None, body: dict | No
         rprint(RichJSON(resp.text))
     except Exception:
         rprint(resp.text)
+
+
+def _parse_body_json(raw: str) -> dict:
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        rprint(f"[red]Error:[/red] invalid JSON in --body: {e}")
+        raise typer.Exit(1)
 
 {% for ep in spec.endpoints %}
 
@@ -106,7 +118,7 @@ def {{ ep.operation_id }}(
         params["{{ p.name }}"] = {{ p.name }}
     {% endfor %}
     {% if ep.request_body %}
-    body_data = json.loads(body) if body else None
+    body_data = _parse_body_json(body) if body else None
     {% else %}
     body_data = None
     {% endif %}
