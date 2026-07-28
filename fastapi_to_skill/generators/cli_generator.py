@@ -6,6 +6,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from ..models import APISpec
+from ..parser import JSON_TYPE_MAP
 
 TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
 
@@ -68,6 +69,50 @@ def _body_schema_help(schema: dict, *, _indent: int = 0) -> str:
     return "\\n".join(lines)
 
 
+def _is_flat_body_schema(schema: dict) -> bool:
+    """A body schema can be flattened into per-field CLI options only when every
+    top-level property is a scalar or an array of scalars — nested objects
+    (including anyOf/oneOf-resolved objects) fall back to raw --body JSON."""
+    props = schema.get("properties")
+    if not props:
+        return False
+    for field in props.values():
+        if "properties" in field or field.get("type") == "object":
+            return False
+        if field.get("type") == "array":
+            items = field.get("items", {})
+            if items.get("type") == "object" or "properties" in items:
+                return False
+    return True
+
+
+def _flat_body_fields(schema: dict) -> list[dict] | None:
+    """Flatten a simple body schema into per-field option descriptors, or None
+    if the schema is too complex (nested objects) to flatten safely."""
+    if not _is_flat_body_schema(schema):
+        return None
+    required = set(schema.get("required", []))
+    fields = []
+    for name, field in schema.get("properties", {}).items():
+        json_type = field.get("type", "string")
+        if json_type == "array":
+            inner = JSON_TYPE_MAP.get(field.get("items", {}).get("type", "string"), "str")
+            type_str = f"list[{inner}]"
+        else:
+            type_str = JSON_TYPE_MAP.get(json_type, "str")
+        fields.append(
+            {
+                "name": name,
+                "type_str": type_str,
+                "required": name in required,
+                "enum": field.get("enum"),
+                "default": field.get("default"),
+                "description": field.get("description", ""),
+            }
+        )
+    return fields
+
+
 def _python_repr(value) -> str:
     if value is None:
         return "None"
@@ -90,6 +135,7 @@ def generate_cli(spec: APISpec, output_dir: Path) -> Path:
     env.filters["escape_quotes"] = _escape_quotes
     env.filters["python_repr"] = _python_repr
     env.filters["body_schema_help"] = _body_schema_help
+    env.filters["flat_body_fields"] = _flat_body_fields
 
     template = env.get_template("cli.py.jinja2")
 

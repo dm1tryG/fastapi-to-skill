@@ -82,6 +82,7 @@ def _request(method: str, path: str, params: dict | None = None, body: dict | No
         rprint(resp.text)
 
 {% for ep in spec.endpoints %}
+{% set body_fields = (ep.request_body.schema_dict | flat_body_fields) if ep.request_body else None %}
 
 @app.command("{{ ep.operation_id | replace('_', '-') }}")
 def {{ ep.operation_id }}(
@@ -92,7 +93,15 @@ def {{ ep.operation_id }}(
     {{ p.name }}: {{ p.type_str }}{{ " | None" if not p.required else "" }} = typer.Option({{ p.default | python_repr }}, "--{{ p.name | replace('_', '-') }}", help="{{ p.description | escape_quotes }}"),
     {% endfor %}
     {% if ep.request_body %}
+    {% if body_fields %}
+    {% for f in body_fields %}
+    {% set flag = f.name | replace('_', '-') %}
+    {% set opt_flag = "--" ~ flag ~ "/--no-" ~ flag if f.type_str == "bool" else "--" ~ flag %}
+    {{ f.name }}: {{ f.type_str }}{{ " | None" if not f.required else "" }} = typer.Option({{ "..." if f.required else (f.default | python_repr) }}, "{{ opt_flag }}", help="{{ f.description | escape_quotes }}{% if f.enum %} (one of: {{ f.enum | join(', ') }}){% endif %}"),
+    {% endfor %}
+    {% else %}
     body: str = typer.Option(None, "--body", help="JSON request body"),
+    {% endif %}
     {% endif %}
 ):
     """{{ ep.summary | escape_quotes }}{% if ep.description %} — {{ ep.description | escape_quotes }}{% endif %}{% if ep.request_body and ep.request_body.schema_dict %}\n\n{{ ep.request_body.schema_dict | body_schema_help }}{% endif %}"""
@@ -106,7 +115,16 @@ def {{ ep.operation_id }}(
         params["{{ p.name }}"] = {{ p.name }}
     {% endfor %}
     {% if ep.request_body %}
+    {% if body_fields %}
+    body_data = {}
+    {% for f in body_fields %}
+    if {{ f.name }} is not None:
+        body_data["{{ f.name }}"] = {{ f.name }}
+    {% endfor %}
+    body_data = body_data or None
+    {% else %}
     body_data = json.loads(body) if body else None
+    {% endif %}
     {% else %}
     body_data = None
     {% endif %}
