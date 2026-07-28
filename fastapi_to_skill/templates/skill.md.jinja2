@@ -65,6 +65,14 @@ python ${CLAUDE_SKILL_DIR}/cli.py search "<query>"
 {%- for p in ep.parameters if p.location == "query" %} `--{{ p.name | replace('_', '-') }}`{% endfor %}
 {%- if ep.request_body %} `--body '{...}'`{% endif %}
 
+{% if ep.request_body and ep.request_body.schema_dict %}
+  ```
+{% for line in (ep.request_body.schema_dict | body_schema_help).split('\n') %}
+  {{ line }}
+{% endfor %}
+  ```
+{% endif %}
+
 {% endfor %}
 {% endfor %}
 
@@ -72,7 +80,7 @@ python ${CLAUDE_SKILL_DIR}/cli.py search "<query>"
 {% for ep in spec.endpoints[:5] %}
 
 ```bash
-python ${CLAUDE_SKILL_DIR}/cli.py {{ ep.operation_id | replace('_', '-') }}{% for p in ep.parameters if p.location == "path" %} <{{ p.name }}>{% endfor %}{% for p in ep.parameters if p.location == "query" %} --{{ p.name | replace('_', '-') }} value{% endfor %}{% if ep.request_body %} --body '{"key": "value"}'{% endif %}
+python ${CLAUDE_SKILL_DIR}/cli.py {{ ep.operation_id | replace('_', '-') }}{% for p in ep.parameters if p.location == "path" %} <{{ p.name }}>{% endfor %}{% for p in ep.parameters if p.location == "query" %} --{{ p.name | replace('_', '-') }} value{% endfor %}{% if ep.request_body %} --body '{{ ep.request_body.schema_dict | example_payload_json }}'{% endif %}
 
 ```
 {% endfor %}
