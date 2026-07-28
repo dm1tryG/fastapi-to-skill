@@ -25,6 +25,44 @@ def test_generate_cli_has_search(petstore_spec, tmp_path):
     assert "search_commands" in code
 
 
+def test_generate_cli_handles_network_and_json_errors(petstore_spec, tmp_path):
+    """Network failures and invalid --body JSON should not surface a raw traceback."""
+    api = parse_spec(petstore_spec)
+    cli_path = generate_cli(api, tmp_path)
+    code = cli_path.read_text()
+    assert "except httpx.HTTPError as e:" in code
+    assert "_parse_body_json" in code
+    assert "except json.JSONDecodeError as e:" in code
+
+
+def test_cli_reports_connection_error_cleanly(petstore_spec, tmp_path):
+    api = parse_spec(petstore_spec)
+    cli_path = generate_cli(api, tmp_path)
+    env = {**__import__("os").environ, "PETSTORE_BASE_URL": "http://127.0.0.1:1"}
+    result = subprocess.run(
+        ["python", str(cli_path), "list-pets"],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "Error" in result.stdout or "Error" in result.stderr
+
+
+def test_cli_reports_invalid_body_json_cleanly(petstore_spec, tmp_path):
+    api = parse_spec(petstore_spec)
+    cli_path = generate_cli(api, tmp_path)
+    result = subprocess.run(
+        ["python", str(cli_path), "create-pet", "--body", "{invalid json"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "invalid JSON" in result.stdout or "invalid JSON" in result.stderr
+
+
 # --- Skill generation (Agent Skills format) ---
 
 
