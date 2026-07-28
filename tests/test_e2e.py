@@ -159,6 +159,22 @@ def test_complex_cli_query_and_body(complex_spec, tmp_path):
     assert '"--body"' in code
 
 
+def test_complex_cli_query_param_enum_help(complex_spec, tmp_path):
+    """The enum-constrained --role query param should list its allowed values in --help."""
+    api = parse_spec(complex_spec)
+    cli_path = generate_cli(api, tmp_path)
+    code = cli_path.read_text()
+    assert "one of: admin, customer, seller" in code
+
+    result = subprocess.run(
+        ["python", str(cli_path), "list-users", "--help"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert "one of: admin, customer, seller" in result.stdout
+
+
 def test_complex_skill_multiple_tags(complex_spec, tmp_path):
     api = parse_spec(complex_spec)
     skill_path = generate_skill(api, tmp_path)

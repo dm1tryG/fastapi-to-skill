@@ -68,6 +68,14 @@ def _body_schema_help(schema: dict, *, _indent: int = 0) -> str:
     return "\\n".join(lines)
 
 
+def _enum_suffix(enum: list | None) -> str:
+    """Render an enum list as a help-text suffix, e.g. ' (one of: low, medium, high)'."""
+    if not enum:
+        return ""
+    values = ", ".join(str(v) for v in enum)
+    return f" (one of: {values})"
+
+
 def _python_repr(value) -> str:
     if value is None:
         return "None"
@@ -90,6 +98,7 @@ def generate_cli(spec: APISpec, output_dir: Path) -> Path:
     env.filters["escape_quotes"] = _escape_quotes
     env.filters["python_repr"] = _python_repr
     env.filters["body_schema_help"] = _body_schema_help
+    env.filters["enum_suffix"] = _enum_suffix
 
     template = env.get_template("cli.py.jinja2")
 

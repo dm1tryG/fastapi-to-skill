@@ -209,6 +209,7 @@ def _parse_parameters(params: list[dict], spec: dict) -> list[Parameter]:
         if "$ref" in p:
             p = _resolve_ref(p["$ref"], spec)
         schema = p.get("schema", {})
+        resolved_schema = _resolve_schema(schema, spec)
         result.append(
             Parameter(
                 name=p["name"],
@@ -216,7 +217,8 @@ def _parse_parameters(params: list[dict], spec: dict) -> list[Parameter]:
                 required=p.get("required", False),
                 type_str=_map_type(schema, spec),
                 description=p.get("description", ""),
-                default=schema.get("default"),
+                default=schema.get("default", resolved_schema.get("default")),
+                enum=resolved_schema.get("enum"),
             )
         )
     return result
